@@ -37,6 +37,7 @@
 // -----------------------------------------------------------------------
 
 import { MOCK_SCAN_RESULT } from "../data/demoInventory.js";
+import { lookupRecall } from "./recallLookup.js";
 
 const GEMINI_MODEL = "gemini-2.5-flash";
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
@@ -164,14 +165,17 @@ async function callGemini(geminiKey, photoDataUrl) {
   return rawText;
 }
 
-// Main export: tag a photo. Returns a partial item object ready to merge with id/created_at.
+// Main export: tag a photo, then run openFDA recall lookup.
+// Returns a complete item object ready to merge with id/created_at.
 // Falls back gracefully on every failure path — never throws, never crashes the app.
 export async function tagPhoto(photoDataUrl, geminiKey, demoMode) {
-  // Fallback conditions: demo mode on, or no key provided
+  // Demo mode or no key: use mock scan result + demo-mode recall lookup
   if (demoMode || !geminiKey) {
+    const recall = await lookupRecall(MOCK_SCAN_RESULT.name, MOCK_SCAN_RESULT.brand, true);
     return {
       ...MOCK_SCAN_RESULT,
       photo: photoDataUrl,
+      recall,
       created_at: new Date().toISOString(),
     };
   }
@@ -190,10 +194,15 @@ export async function tagPhoto(photoDataUrl, geminiKey, demoMode) {
     }
 
     const fields = mapGeminiPayloadToItem(parsed);
+
+    // Query openFDA recall API by product name + brand (URL-encoded inside lookupRecall).
+    // demoMode is false here — this is a live query.
+    const recall = await lookupRecall(fields.name, fields.brand, false);
+
     return {
       ...fields,
       photo: photoDataUrl,
-      recall: { matched: false, classification: null, reason: null, source_url: null },
+      recall,
       status: fields.needs_human_review ? "needs_review" : "pending",
       created_at: new Date().toISOString(),
     };
