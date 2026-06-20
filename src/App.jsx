@@ -12,10 +12,46 @@ const SEEN_LANDING_KEY = "shelfsight_seen_landing";
 const ITEMS_STORAGE_KEY = "shelfsight_items";
 
 const TABS = [
-  { id: "intake", label: "Intake" },
-  { id: "inventory", label: "Inventory" },
-  { id: "shelf", label: "Shelf" },
-  { id: "settings", label: "Settings" },
+  {
+    id: "intake",
+    label: "Intake",
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="12" cy="13" r="4" stroke="currentColor" strokeWidth="1.7" />
+      </svg>
+    ),
+  },
+  {
+    id: "inventory",
+    label: "Inventory",
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M7 8h10M7 12h10M7 16h6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    id: "shelf",
+    label: "Shelf",
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M2 20h20M5 20V8l7-5 7 5v12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="9" y="14" width="6" height="6" rx="0.5" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    ),
+  },
+  {
+    id: "settings",
+    label: "Settings",
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M12 2v2m0 16v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M2 12h2m16 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    ),
+  },
 ];
 
 function generateId() {
@@ -204,29 +240,37 @@ export default function App() {
 
         {/* Tab bar */}
         <nav style={{ display: "flex", gap: 0 }}>
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => { setActiveTab(tab.id); if (tab.id !== "intake") setReviewItem(null); }}
-              style={{
-                flex: 1,
-                background: "transparent",
-                border: "none",
-                borderBottom: activeTab === tab.id
-                  ? "2px solid var(--accent)"
-                  : "2px solid transparent",
-                color: activeTab === tab.id ? "#fff" : "rgba(255,255,255,0.5)",
-                fontSize: "0.78rem",
-                fontWeight: activeTab === tab.id ? 600 : 400,
-                padding: "8px 2px 10px",
-                cursor: "pointer",
-                transition: "color 0.15s",
-                letterSpacing: "0.01em",
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => { setActiveTab(tab.id); if (tab.id !== "intake") setReviewItem(null); }}
+                style={{
+                  flex: 1,
+                  background: "transparent",
+                  border: "none",
+                  borderBottom: isActive
+                    ? "2px solid var(--accent)"
+                    : "2px solid transparent",
+                  color: isActive ? "#fff" : "rgba(255,255,255,0.45)",
+                  fontSize: "0.68rem",
+                  fontWeight: isActive ? 600 : 400,
+                  padding: "7px 2px 9px",
+                  cursor: "pointer",
+                  transition: "color 0.15s",
+                  letterSpacing: "0.01em",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 3,
+                }}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
+            );
+          })}
         </nav>
       </header>
 
