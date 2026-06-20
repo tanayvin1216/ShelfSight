@@ -5,6 +5,9 @@ import IntakeTab from "./components/IntakeTab.jsx";
 import InventoryTab from "./components/InventoryTab.jsx";
 import ShelfTab from "./components/ShelfTab.jsx";
 import SettingsTab, { loadGeminiKey } from "./components/SettingsTab.jsx";
+import LandingScreen from "./components/LandingScreen.jsx";
+
+const SEEN_LANDING_KEY = "shelfsight_seen_landing";
 
 const ITEMS_STORAGE_KEY = "shelfsight_items";
 
@@ -20,6 +23,13 @@ function generateId() {
 }
 
 export default function App() {
+  const [showLanding, setShowLanding] = useState(() => {
+    try {
+      return !localStorage.getItem(SEEN_LANDING_KEY);
+    } catch {
+      return true;
+    }
+  });
   const [activeTab, setActiveTab] = useState("inventory");
   const [demoMode, setDemoMode] = useState(true);
   const [reviewItem, setReviewItem] = useState(null);
@@ -79,6 +89,19 @@ export default function App() {
 
   function handleReset() {
     setItems([...DEMO_ITEMS]);
+  }
+
+  function handleEnterApp() {
+    try {
+      localStorage.setItem(SEEN_LANDING_KEY, "1");
+    } catch {
+      // ignore
+    }
+    setShowLanding(false);
+  }
+
+  if (showLanding) {
+    return <LandingScreen onEnter={handleEnterApp} />;
   }
 
   return (
@@ -242,34 +265,36 @@ export default function App() {
         </div>
       )}
 
-      {/* Tab content */}
+      {/* Tab content — key on activeTab so the fade animation fires on every switch */}
       <main style={{ flex: 1 }}>
-        {activeTab === "intake" && (
-          <IntakeTab
-            demoMode={demoMode}
-            geminiKey={geminiKey}
-            onItemScanned={handleItemScanned}
-            reviewItem={reviewItem}
-            onReviewDone={handleReviewDone}
-            onClearToShelf={handleClearToShelf}
-          />
-        )}
-        {activeTab === "inventory" && (
-          <InventoryTab
-            items={items}
-            onClear={handleClearToShelf}
-            onRemove={handleRemove}
-          />
-        )}
-        {activeTab === "shelf" && (
-          <ShelfTab items={items} />
-        )}
-        {activeTab === "settings" && (
-          <SettingsTab
-            geminiKey={geminiKey}
-            onKeyChange={setGeminiKey}
-          />
-        )}
+        <div key={activeTab} className="tab-panel">
+          {activeTab === "intake" && (
+            <IntakeTab
+              demoMode={demoMode}
+              geminiKey={geminiKey}
+              onItemScanned={handleItemScanned}
+              reviewItem={reviewItem}
+              onReviewDone={handleReviewDone}
+              onClearToShelf={handleClearToShelf}
+            />
+          )}
+          {activeTab === "inventory" && (
+            <InventoryTab
+              items={items}
+              onClear={handleClearToShelf}
+              onRemove={handleRemove}
+            />
+          )}
+          {activeTab === "shelf" && (
+            <ShelfTab items={items} />
+          )}
+          {activeTab === "settings" && (
+            <SettingsTab
+              geminiKey={geminiKey}
+              onKeyChange={setGeminiKey}
+            />
+          )}
+        </div>
       </main>
     </div>
   );
