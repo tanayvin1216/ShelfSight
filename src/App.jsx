@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
 import { DEMO_ITEMS } from "./data/demoInventory.js";
 import IntakeTab from "./components/IntakeTab.jsx";
 import InventoryTab from "./components/InventoryTab.jsx";
 import ShelfTab from "./components/ShelfTab.jsx";
 import SettingsTab, { loadGeminiKey } from "./components/SettingsTab.jsx";
+
+const ITEMS_STORAGE_KEY = "shelfsight_items";
 
 const TABS = [
   { id: "intake", label: "Intake" },
@@ -20,8 +22,27 @@ function generateId() {
 export default function App() {
   const [activeTab, setActiveTab] = useState("inventory");
   const [demoMode, setDemoMode] = useState(true);
-  const [items, setItems] = useState([...DEMO_ITEMS]);
+  const [reviewItem, setReviewItem] = useState(null);
+  const [items, setItems] = useState(() => {
+    // In demo mode on first load, always use demo items.
+    // In non-demo, restore from localStorage if available.
+    try {
+      const stored = localStorage.getItem(ITEMS_STORAGE_KEY);
+      return stored ? JSON.parse(stored) : [...DEMO_ITEMS];
+    } catch {
+      return [...DEMO_ITEMS];
+    }
+  });
   const [geminiKey, setGeminiKey] = useState(() => loadGeminiKey());
+
+  // Persist items to localStorage on every change so they survive page refreshes.
+  useEffect(() => {
+    try {
+      localStorage.setItem(ITEMS_STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // localStorage full or unavailable — silently ignore
+    }
+  }, [items]);
 
   function handleClearToShelf(id) {
     setItems((prev) =>
@@ -36,7 +57,15 @@ export default function App() {
   }
 
   function handleItemScanned(newItem) {
-    setItems((prev) => [{ ...newItem, id: generateId() }, ...prev]);
+    const item = { ...newItem, id: newItem.id || generateId() };
+    setItems((prev) => [item, ...prev]);
+    // Show the focused review card in the intake tab before going to inventory.
+    setReviewItem(item);
+    setActiveTab("intake");
+  }
+
+  function handleReviewDone() {
+    setReviewItem(null);
     setActiveTab("inventory");
   }
 
@@ -155,7 +184,7 @@ export default function App() {
           {TABS.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => { setActiveTab(tab.id); if (tab.id !== "intake") setReviewItem(null); }}
               style={{
                 flex: 1,
                 background: "transparent",
@@ -220,6 +249,9 @@ export default function App() {
             demoMode={demoMode}
             geminiKey={geminiKey}
             onItemScanned={handleItemScanned}
+            reviewItem={reviewItem}
+            onReviewDone={handleReviewDone}
+            onClearToShelf={handleClearToShelf}
           />
         )}
         {activeTab === "inventory" && (
