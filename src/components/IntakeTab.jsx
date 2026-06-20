@@ -139,7 +139,9 @@ export default function IntakeTab({ demoMode, geminiKey, onItemScanned }) {
                   Reading label…
                 </p>
                 <p style={{ fontSize: "0.78rem", color: "var(--slate)", margin: 0 }}>
-                  {usingRealAI ? "Gemini is analyzing the photo." : "Loading mock result."}
+                  {usingRealAI
+                    ? "Gemini is analyzing the photo, then checking the FDA recall database."
+                    : "Loading mock result and checking recall status."}
                 </p>
               </div>
             ) : (
@@ -342,7 +344,7 @@ export default function IntakeTab({ demoMode, geminiKey, onItemScanned }) {
         }}
       >
         <p style={{ fontSize: "0.72rem", color: "var(--slate)", margin: 0, lineHeight: 1.6 }}>
-          <strong>How it works:</strong> AI reads the label → checks federal recall database → you review and clear to shelf. The AI never auto-clears items.
+          <strong>How it works:</strong> AI reads the label → queries the openFDA recall database → you review and clear to shelf. The AI never auto-clears items.
         </p>
       </div>
     </div>

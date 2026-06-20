@@ -86,38 +86,97 @@ function ExpiryLine({ date }) {
   );
 }
 
+// Classification severity order for visual weight: Class I gets the loudest treatment.
+function classificationStyle(classification) {
+  if (classification === "Class I") {
+    return {
+      background: "#7f1d1d",
+      border: "2px solid #ef4444",
+      labelColor: "#fff",
+      reasonColor: "#fecaca",
+      badge: { background: "#ef4444", color: "#fff" },
+    };
+  }
+  if (classification === "Class II") {
+    return {
+      background: "#fef2f2",
+      border: "1.5px solid #fca5a5",
+      labelColor: "#991b1b",
+      reasonColor: "#7f1d1d",
+      badge: { background: "#fca5a5", color: "#7f1d1d" },
+    };
+  }
+  // Class III
+  return {
+    background: "#fff7ed",
+    border: "1.5px solid #fed7aa",
+    labelColor: "#92400e",
+    reasonColor: "#78350f",
+    badge: { background: "#fed7aa", color: "#78350f" },
+  };
+}
+
 function RecallBadge({ recall }) {
+  // NON-NEGOTIABLE (CLAUDE.md rule 5): no match must show EXACTLY this phrase — never "safe"
   if (!recall || !recall.matched) {
     return (
       <p style={{ fontSize: "0.7rem", color: "#8a95a3", marginTop: 6 }}>
-        No recall match found — verify with FDA
+        No recall match found
       </p>
     );
   }
+
+  const style = classificationStyle(recall.classification);
+
   return (
     <div
       style={{
-        background: "#fef2f2",
-        border: "1px solid #fca5a5",
+        background: style.background,
+        border: style.border,
         borderRadius: 8,
-        padding: "8px 10px",
+        padding: "10px 12px",
         marginTop: 8,
       }}
     >
-      <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "#991b1b", margin: 0 }}>
-        RECALL: {recall.classification}
-      </p>
-      <p style={{ fontSize: "0.7rem", color: "#7f1d1d", margin: "4px 0 0" }}>
-        {recall.reason}
-      </p>
+      {/* Classification badge — Class I is loudest */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+        <span
+          style={{
+            background: style.badge.background,
+            color: style.badge.color,
+            fontSize: "0.65rem",
+            fontWeight: 800,
+            padding: "2px 7px",
+            borderRadius: 4,
+            textTransform: "uppercase",
+            letterSpacing: "0.06em",
+          }}
+        >
+          {recall.classification}
+        </span>
+        <span style={{ fontSize: "0.75rem", fontWeight: 700, color: style.labelColor }}>
+          Federal Recall
+        </span>
+      </div>
+      {recall.reason && (
+        <p style={{ fontSize: "0.7rem", color: style.reasonColor, margin: "0 0 6px", lineHeight: 1.4 }}>
+          {recall.reason}
+        </p>
+      )}
+      {/* Always show FDA source link on any match */}
       {recall.source_url && (
         <a
           href={recall.source_url}
           target="_blank"
           rel="noopener noreferrer"
-          style={{ fontSize: "0.7rem", color: "#b91c1c", textDecoration: "underline", display: "block", marginTop: 4 }}
+          style={{
+            fontSize: "0.7rem",
+            color: recall.classification === "Class I" ? "#fca5a5" : "#b91c1c",
+            textDecoration: "underline",
+            display: "block",
+          }}
         >
-          FDA source
+          View FDA source
         </a>
       )}
     </div>
