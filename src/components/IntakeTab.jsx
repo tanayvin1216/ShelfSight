@@ -1,14 +1,83 @@
 // IntakeTab — volunteer intake screen.
-// In demo mode: shows a "Mock Scan" button that returns a realistic tagged item.
-// In real mode: shows a camera file input (Phase 2+).
+// Camera: <input type="file" accept="image/*" capture="environment"> opens rear camera on phones.
+// On desktop the same input accepts any image file — used for self-testing without a device.
+// Demo mode: mock-scan button still available; photo can also be attached to a mock scan.
+// Real mode (Phase 3+): "Use this photo" will call the Gemini API with the base64 data.
 
+import { useState, useRef } from "react";
 import { MOCK_SCAN_RESULT } from "../data/demoInventory.js";
 
 function generateId() {
   return "item-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
 }
 
+// Read a File object → base64 data URL string
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result);
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function IntakeTab({ demoMode, onItemScanned }) {
+  const [photoDataUrl, setPhotoDataUrl] = useState(null);
+  const [photoState, setPhotoState] = useState("idle"); // "idle" | "preview"
+  const [readError, setReadError] = useState(null);
+  const fileInputRef = useRef(null);
+
+  async function handleFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReadError(null);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setPhotoDataUrl(dataUrl);
+      setPhotoState("preview");
+    } catch {
+      setReadError("Couldn't read the image — try again.");
+    }
+    // Reset input so the same file can be re-selected after "Retake"
+    e.target.value = "";
+  }
+
+  function handleRetake() {
+    setPhotoDataUrl(null);
+    setPhotoState("idle");
+    setReadError(null);
+  }
+
+  function handleUsePhoto() {
+    if (demoMode) {
+      // Demo mode: attach the real photo to the mock scan result
+      const item = {
+        ...MOCK_SCAN_RESULT,
+        id: generateId(),
+        photo: photoDataUrl,
+        created_at: new Date().toISOString(),
+      };
+      onItemScanned(item);
+    } else {
+      // Real mode (Phase 3): Gemini API call goes here
+      // For now, create a stub pending item so the UI flow is testable
+      const item = {
+        ...MOCK_SCAN_RESULT,
+        id: generateId(),
+        photo: photoDataUrl,
+        name: "Scanned Item",
+        reasoning: "AI analysis not yet connected — add your Gemini API key in Settings.",
+        confidence: "low",
+        needs_human_review: true,
+        status: "needs_review",
+        created_at: new Date().toISOString(),
+      };
+      onItemScanned(item);
+    }
+    setPhotoDataUrl(null);
+    setPhotoState("idle");
+  }
+
   function handleMockScan() {
     const item = {
       ...MOCK_SCAN_RESULT,
@@ -34,7 +103,78 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
         Scan a donated item to check its label, allergens, and recall status.
       </p>
 
-      {demoMode ? (
+      {/* --- PHOTO PREVIEW STATE --- */}
+      {photoState === "preview" && photoDataUrl ? (
+        <div
+          style={{
+            background: "#fff",
+            border: "1px solid var(--border)",
+            borderRadius: 14,
+            overflow: "hidden",
+          }}
+        >
+          <img
+            src={photoDataUrl}
+            alt="Captured label"
+            style={{
+              width: "100%",
+              maxHeight: 320,
+              objectFit: "contain",
+              display: "block",
+              background: "#f0ede8",
+            }}
+          />
+          <div style={{ padding: "16px" }}>
+            <p
+              style={{
+                fontSize: "0.82rem",
+                color: "var(--slate)",
+                margin: "0 0 14px",
+                lineHeight: 1.5,
+              }}
+            >
+              {demoMode
+                ? "Looks good? Tap Use this photo to add it to inventory (demo mode — mock AI result)."
+                : "Looks good? Tap Use this photo to run AI analysis."}
+            </p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button
+                onClick={handleRetake}
+                style={{
+                  flex: 1,
+                  background: "transparent",
+                  border: "1.5px solid var(--border)",
+                  borderRadius: 10,
+                  padding: "13px 0",
+                  fontSize: "0.9rem",
+                  fontWeight: 600,
+                  color: "var(--slate)",
+                  cursor: "pointer",
+                }}
+              >
+                Retake
+              </button>
+              <button
+                onClick={handleUsePhoto}
+                style={{
+                  flex: 2,
+                  background: "var(--navy)",
+                  border: "none",
+                  borderRadius: 10,
+                  padding: "13px 0",
+                  fontSize: "0.9rem",
+                  fontWeight: 600,
+                  color: "#fff",
+                  cursor: "pointer",
+                }}
+              >
+                Use this photo
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* --- CAPTURE STATE --- */
         <div
           style={{
             background: "#fff",
@@ -44,6 +184,7 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
             textAlign: "center",
           }}
         >
+          {/* Camera icon */}
           <div
             style={{
               width: 56,
@@ -57,13 +198,17 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
             }}
           >
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z" fill="#f7f4ef" />
-              <path d="M2 7h2a2 2 0 0 0 2-2V3" stroke="#f7f4ef" strokeWidth="1.5" strokeLinecap="round" />
-              <path d="M22 7h-2a2 2 0 0 1-2-2V3" stroke="#f7f4ef" strokeWidth="1.5" strokeLinecap="round" />
-              <path d="M2 17h2a2 2 0 0 1 2 2v2" stroke="#f7f4ef" strokeWidth="1.5" strokeLinecap="round" />
-              <path d="M22 17h-2a2 2 0 0 0-2 2v2" stroke="#f7f4ef" strokeWidth="1.5" strokeLinecap="round" />
+              <path
+                d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+                stroke="#f7f4ef"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="12" cy="13" r="4" stroke="#f7f4ef" strokeWidth="1.6" />
             </svg>
           </div>
+
           <p
             style={{
               fontFamily: "'DM Serif Display', Georgia, serif",
@@ -72,80 +217,92 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
               margin: "0 0 6px",
             }}
           >
-            Demo mode active
+            {demoMode ? "Demo mode active" : "Scan a label"}
           </p>
           <p style={{ fontSize: "0.8rem", color: "var(--slate)", margin: "0 0 20px" }}>
-            No camera needed. Tap below to simulate scanning a label with AI.
+            {demoMode
+              ? "Point at a label or choose a photo — or tap Mock Scan to skip."
+              : "Point the camera at a food label. On desktop, choose an image file."}
           </p>
-          <button
-            onClick={handleMockScan}
-            style={{
-              background: "var(--navy)",
-              color: "#fff",
-              border: "none",
-              borderRadius: 10,
-              padding: "14px 28px",
-              fontSize: "0.95rem",
-              fontWeight: 600,
-              cursor: "pointer",
-              width: "100%",
-              maxWidth: 280,
-              letterSpacing: "0.01em",
-            }}
-          >
-            Mock Scan
-          </button>
-          <p style={{ fontSize: "0.7rem", color: "var(--muted)", marginTop: 12 }}>
-            Simulates AI reading a Progresso Lentil Soup label
-          </p>
-        </div>
-      ) : (
-        <div
-          style={{
-            background: "#fff",
-            border: "2px dashed var(--border)",
-            borderRadius: 14,
-            padding: "32px 20px",
-            textAlign: "center",
-          }}
-        >
-          <p
-            style={{
-              fontFamily: "'DM Serif Display', Georgia, serif",
-              fontSize: "1.1rem",
-              color: "var(--navy)",
-              margin: "0 0 6px",
-            }}
-          >
-            Scan a label
-          </p>
-          <p style={{ fontSize: "0.8rem", color: "var(--slate)", margin: "0 0 20px" }}>
-            Add your Gemini API key in Settings to enable live scanning.
-          </p>
+
+          {readError && (
+            <p style={{ fontSize: "0.8rem", color: "#c0392b", margin: "0 0 14px" }}>
+              {readError}
+            </p>
+          )}
+
+          {/* Big primary camera button */}
           <label
             style={{
               background: "var(--navy)",
               color: "#fff",
-              border: "none",
-              borderRadius: 10,
-              padding: "14px 28px",
-              fontSize: "0.95rem",
-              fontWeight: 600,
+              borderRadius: 12,
+              padding: "16px 0",
+              fontSize: "1rem",
+              fontWeight: 700,
               cursor: "pointer",
-              display: "inline-block",
+              display: "block",
+              width: "100%",
+              maxWidth: 320,
+              margin: "0 auto",
+              letterSpacing: "0.01em",
+              userSelect: "none",
             }}
           >
-            Take photo
+            Take photo / Choose image
+            {/* capture="environment" opens rear camera on phones; fallback to file picker on desktop */}
             <input
+              ref={fileInputRef}
               type="file"
               accept="image/*"
               capture="environment"
               style={{ display: "none" }}
-              onChange={() => {
-                // Phase 2: wire to Gemini API
-              }}
+              onChange={handleFileChange}
             />
           </label>
+
+          {/* Demo mode secondary: mock scan still available */}
+          {demoMode && (
+            <>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  margin: "16px auto",
+                  maxWidth: 320,
+                  color: "var(--muted)",
+                  fontSize: "0.75rem",
+                }}
+              >
+                <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
+                or
+                <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
+              </div>
+              <button
+                onClick={handleMockScan}
+                style={{
+                  background: "transparent",
+                  border: "1.5px solid var(--border)",
+                  borderRadius: 10,
+                  padding: "12px 0",
+                  fontSize: "0.9rem",
+                  fontWeight: 600,
+                  color: "var(--slate)",
+                  cursor: "pointer",
+                  display: "block",
+                  width: "100%",
+                  maxWidth: 320,
+                  margin: "0 auto",
+                }}
+              >
+                Mock Scan
+              </button>
+              <p style={{ fontSize: "0.7rem", color: "var(--muted)", marginTop: 10 }}>
+                Simulates AI reading a Progresso Lentil Soup label
+              </p>
+            </>
+          )}
         </div>
       )}
 
