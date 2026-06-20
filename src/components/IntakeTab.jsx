@@ -3,10 +3,12 @@
 // On desktop the same input accepts any image file — used for self-testing without a device.
 // Demo mode ON or no Gemini key → mock scan result returned immediately.
 // Real mode (Gemini key set, demo OFF) → photo sent to Gemini Flash for label extraction.
+// After a scan, shows ItemReviewCard (reviewItem prop) before returning to inventory.
 
 import { useState, useRef } from "react";
 import { MOCK_SCAN_RESULT } from "../data/demoInventory.js";
 import { tagPhoto } from "../lib/geminiTag.js";
+import ItemReviewCard from "./ItemReviewCard.jsx";
 
 function generateId() {
   return "item-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
@@ -22,7 +24,7 @@ function readFileAsDataUrl(file) {
   });
 }
 
-export default function IntakeTab({ demoMode, geminiKey, onItemScanned }) {
+export default function IntakeTab({ demoMode, geminiKey, onItemScanned, reviewItem, onReviewDone, onClearToShelf }) {
   const [photoDataUrl, setPhotoDataUrl] = useState(null);
   const [photoState, setPhotoState] = useState("idle"); // "idle" | "preview" | "analyzing"
   const [readError, setReadError] = useState(null);
@@ -85,6 +87,34 @@ export default function IntakeTab({ demoMode, geminiKey, onItemScanned }) {
 
   const isAnalyzing = photoState === "analyzing";
   const usingRealAI = !demoMode && geminiKey;
+
+  // Post-scan: show the review card for the just-scanned item.
+  if (reviewItem) {
+    return (
+      <div style={{ padding: "20px 16px" }}>
+        <div style={{ marginBottom: 16 }}>
+          <p
+            style={{
+              fontFamily: "'DM Serif Display', Georgia, serif",
+              fontSize: "1.1rem",
+              color: "var(--navy)",
+              margin: "0 0 4px",
+            }}
+          >
+            Review scan result
+          </p>
+          <p style={{ fontSize: "0.8rem", color: "var(--slate)", margin: 0 }}>
+            AI result below. Check the physical label, then decide.
+          </p>
+        </div>
+        <ItemReviewCard
+          item={reviewItem}
+          onClearToShelf={onClearToShelf}
+          onDone={onReviewDone}
+        />
+      </div>
+    );
+  }
 
   return (
     <div style={{ padding: "20px 16px" }}>
