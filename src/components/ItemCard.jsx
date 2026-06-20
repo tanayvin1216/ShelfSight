@@ -232,8 +232,8 @@ export default function ItemCard({ item, onClear, onRemove }) {
 
       <ExpiryLine date={item.expiry_date} />
 
-      {/* Needs review warning */}
-      {item.needs_human_review && (
+      {/* Confidence gate — low confidence or needs_human_review: visible flag (CLAUDE.md rule 4) */}
+      {(item.needs_human_review || item.confidence === "low") && (
         <p
           style={{
             fontSize: "0.75rem",
