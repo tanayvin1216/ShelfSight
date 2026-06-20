@@ -1,100 +1,231 @@
-import './App.css'
+import { useState } from "react";
+import "./App.css";
+import { DEMO_ITEMS } from "./data/demoInventory.js";
+import IntakeTab from "./components/IntakeTab.jsx";
+import InventoryTab from "./components/InventoryTab.jsx";
+import ShelfTab from "./components/ShelfTab.jsx";
+
+const TABS = [
+  { id: "intake", label: "Intake" },
+  { id: "inventory", label: "Inventory" },
+  { id: "shelf", label: "Shelf" },
+];
+
+function generateId() {
+  return "item-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+}
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState("inventory");
+  const [demoMode, setDemoMode] = useState(true);
+  const [items, setItems] = useState([...DEMO_ITEMS]);
+
+  function handleClearToShelf(id) {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, status: "cleared" } : item
+      )
+    );
+  }
+
+  function handleRemove(id) {
+    setItems((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  function handleItemScanned(newItem) {
+    setItems((prev) => [{ ...newItem, id: generateId() }, ...prev]);
+    setActiveTab("inventory");
+  }
+
+  function handleDemoToggle() {
+    const next = !demoMode;
+    setDemoMode(next);
+    if (next) {
+      setItems([...DEMO_ITEMS]);
+    }
+  }
+
+  function handleReset() {
+    setItems([...DEMO_ITEMS]);
+  }
+
   return (
     <div
-      style={{ background: 'var(--cream)', minHeight: '100svh' }}
-      className="flex flex-col items-center justify-center px-6 py-16"
+      style={{
+        background: "var(--cream)",
+        minHeight: "100svh",
+        display: "flex",
+        flexDirection: "column",
+      }}
     >
-      <div className="w-full max-w-sm text-center">
-        {/* Logo mark */}
-        <div
-          className="mx-auto mb-8 flex items-center justify-center rounded-2xl"
-          style={{
-            width: 72,
-            height: 72,
-            background: 'var(--navy)',
-          }}
-        >
-          <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-            <rect x="6" y="8" width="24" height="3" rx="1.5" fill="#f7f4ef" />
-            <rect x="6" y="14" width="18" height="3" rx="1.5" fill="#f7f4ef" />
-            <rect x="6" y="20" width="21" height="3" rx="1.5" fill="#f7f4ef" />
-            <circle cx="27" cy="28" r="5" fill="var(--accent)" />
-            <path d="M24.5 28l1.5 1.5 3-3" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </div>
-
-        {/* Name */}
-        <h1
-          style={{
-            fontFamily: "'DM Serif Display', Georgia, serif",
-            fontSize: '2.5rem',
-            fontWeight: 400,
-            color: 'var(--navy)',
-            letterSpacing: '-0.02em',
-            lineHeight: 1.1,
-            margin: '0 0 12px',
-          }}
-        >
-          ShelfSight
-        </h1>
-
-        {/* Tagline */}
-        <p
-          style={{
-            fontSize: '1rem',
-            color: 'var(--slate)',
-            lineHeight: 1.6,
-            margin: '0 0 40px',
-            maxWidth: '22ch',
-            marginLeft: 'auto',
-            marginRight: 'auto',
-          }}
-        >
-          Smarter food pantry intake &mdash; scan, check, clear.
-        </p>
-
-        {/* Divider */}
+      {/* Top bar */}
+      <header
+        style={{
+          background: "var(--navy)",
+          padding: "12px 16px 0",
+          position: "sticky",
+          top: 0,
+          zIndex: 10,
+        }}
+      >
         <div
           style={{
-            height: 1,
-            background: 'var(--border)',
-            margin: '0 0 32px',
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginBottom: 12,
           }}
-        />
-
-        {/* Flow preview pills */}
-        <div className="flex items-center justify-center gap-2 flex-wrap">
-          {['Scan label', 'AI reads it', 'Check recalls', 'Volunteer clears'].map((step, i) => (
-            <span
-              key={step}
+        >
+          {/* Logo + name */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div
               style={{
-                background: i === 3 ? 'var(--accent)' : 'var(--navy)',
-                color: '#fff',
-                fontSize: '0.75rem',
-                fontWeight: 500,
-                padding: '4px 12px',
-                borderRadius: 999,
-                letterSpacing: '0.01em',
+                width: 32,
+                height: 32,
+                background: "var(--accent)",
+                borderRadius: 8,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
               }}
             >
-              {step}
+              <svg width="18" height="18" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <rect x="6" y="8" width="24" height="3" rx="1.5" fill="#f7f4ef" />
+                <rect x="6" y="14" width="18" height="3" rx="1.5" fill="#f7f4ef" />
+                <rect x="6" y="20" width="21" height="3" rx="1.5" fill="#f7f4ef" />
+                <circle cx="27" cy="28" r="5" fill="#fff" opacity="0.9" />
+                <path d="M24.5 28l1.5 1.5 3-3" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <span
+              style={{
+                fontFamily: "'DM Serif Display', Georgia, serif",
+                fontSize: "1.2rem",
+                color: "#fff",
+                fontWeight: 400,
+                letterSpacing: "-0.01em",
+              }}
+            >
+              ShelfSight
             </span>
-          ))}
+          </div>
+
+          {/* Demo toggle */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.65)", fontWeight: 500 }}>
+              Demo
+            </span>
+            <button
+              onClick={handleDemoToggle}
+              aria-label={demoMode ? "Turn off demo mode" : "Turn on demo mode"}
+              style={{
+                width: 40,
+                height: 22,
+                borderRadius: 11,
+                background: demoMode ? "var(--accent)" : "rgba(255,255,255,0.2)",
+                border: "none",
+                cursor: "pointer",
+                position: "relative",
+                transition: "background 0.2s",
+                flexShrink: 0,
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  top: 2,
+                  left: demoMode ? 20 : 2,
+                  width: 18,
+                  height: 18,
+                  borderRadius: "50%",
+                  background: "#fff",
+                  transition: "left 0.2s",
+                }}
+              />
+            </button>
+          </div>
         </div>
 
-        {/* Coming-soon note */}
-        <p
+        {/* Tab bar */}
+        <nav style={{ display: "flex", gap: 0 }}>
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              style={{
+                flex: 1,
+                background: "transparent",
+                border: "none",
+                borderBottom: activeTab === tab.id
+                  ? "2px solid var(--accent)"
+                  : "2px solid transparent",
+                color: activeTab === tab.id ? "#fff" : "rgba(255,255,255,0.5)",
+                fontSize: "0.85rem",
+                fontWeight: activeTab === tab.id ? 600 : 400,
+                padding: "8px 4px 10px",
+                cursor: "pointer",
+                transition: "color 0.15s",
+                letterSpacing: "0.01em",
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      {/* Demo mode banner */}
+      {demoMode && (
+        <div
           style={{
-            fontSize: '0.75rem',
-            color: 'var(--muted)',
-            marginTop: 40,
+            background: "#fff8e1",
+            borderBottom: "1px solid #f0c040",
+            padding: "8px 16px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
           }}
         >
-          USAII Global AI Hackathon 2026
-        </p>
-      </div>
+          <p style={{ fontSize: "0.72rem", color: "#7c5a00", margin: 0, fontWeight: 500 }}>
+            Demo mode — sample inventory loaded
+          </p>
+          <button
+            onClick={handleReset}
+            style={{
+              background: "transparent",
+              border: "1px solid #f0c040",
+              borderRadius: 6,
+              padding: "4px 10px",
+              fontSize: "0.68rem",
+              color: "#7c5a00",
+              cursor: "pointer",
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+            }}
+          >
+            Clear all / reset
+          </button>
+        </div>
+      )}
+
+      {/* Tab content */}
+      <main style={{ flex: 1 }}>
+        {activeTab === "intake" && (
+          <IntakeTab demoMode={demoMode} onItemScanned={handleItemScanned} />
+        )}
+        {activeTab === "inventory" && (
+          <InventoryTab
+            items={items}
+            onClear={handleClearToShelf}
+            onRemove={handleRemove}
+          />
+        )}
+        {activeTab === "shelf" && (
+          <ShelfTab items={items} />
+        )}
+      </main>
     </div>
-  )
+  );
 }
