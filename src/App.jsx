@@ -4,11 +4,13 @@ import { DEMO_ITEMS } from "./data/demoInventory.js";
 import IntakeTab from "./components/IntakeTab.jsx";
 import InventoryTab from "./components/InventoryTab.jsx";
 import ShelfTab from "./components/ShelfTab.jsx";
+import SettingsTab, { loadGeminiKey } from "./components/SettingsTab.jsx";
 
 const TABS = [
   { id: "intake", label: "Intake" },
   { id: "inventory", label: "Inventory" },
   { id: "shelf", label: "Shelf" },
+  { id: "settings", label: "Settings" },
 ];
 
 function generateId() {
@@ -19,6 +21,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("inventory");
   const [demoMode, setDemoMode] = useState(true);
   const [items, setItems] = useState([...DEMO_ITEMS]);
+  const [geminiKey, setGeminiKey] = useState(() => loadGeminiKey());
 
   function handleClearToShelf(id) {
     setItems((prev) =>
@@ -161,9 +164,9 @@ export default function App() {
                   ? "2px solid var(--accent)"
                   : "2px solid transparent",
                 color: activeTab === tab.id ? "#fff" : "rgba(255,255,255,0.5)",
-                fontSize: "0.85rem",
+                fontSize: "0.78rem",
                 fontWeight: activeTab === tab.id ? 600 : 400,
-                padding: "8px 4px 10px",
+                padding: "8px 2px 10px",
                 cursor: "pointer",
                 transition: "color 0.15s",
                 letterSpacing: "0.01em",
@@ -213,7 +216,11 @@ export default function App() {
       {/* Tab content */}
       <main style={{ flex: 1 }}>
         {activeTab === "intake" && (
-          <IntakeTab demoMode={demoMode} onItemScanned={handleItemScanned} />
+          <IntakeTab
+            demoMode={demoMode}
+            geminiKey={geminiKey}
+            onItemScanned={handleItemScanned}
+          />
         )}
         {activeTab === "inventory" && (
           <InventoryTab
@@ -224,6 +231,12 @@ export default function App() {
         )}
         {activeTab === "shelf" && (
           <ShelfTab items={items} />
+        )}
+        {activeTab === "settings" && (
+          <SettingsTab
+            geminiKey={geminiKey}
+            onKeyChange={setGeminiKey}
+          />
         )}
       </main>
     </div>

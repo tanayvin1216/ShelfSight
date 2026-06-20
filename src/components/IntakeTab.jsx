@@ -1,11 +1,12 @@
 // IntakeTab — volunteer intake screen.
 // Camera: <input type="file" accept="image/*" capture="environment"> opens rear camera on phones.
 // On desktop the same input accepts any image file — used for self-testing without a device.
-// Demo mode: mock-scan button still available; photo can also be attached to a mock scan.
-// Real mode (Phase 3+): "Use this photo" will call the Gemini API with the base64 data.
+// Demo mode ON or no Gemini key → mock scan result returned immediately.
+// Real mode (Gemini key set, demo OFF) → photo sent to Gemini Flash for label extraction.
 
 import { useState, useRef } from "react";
 import { MOCK_SCAN_RESULT } from "../data/demoInventory.js";
+import { tagPhoto } from "../lib/geminiTag.js";
 
 function generateId() {
   return "item-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
@@ -21,9 +22,9 @@ function readFileAsDataUrl(file) {
   });
 }
 
-export default function IntakeTab({ demoMode, onItemScanned }) {
+export default function IntakeTab({ demoMode, geminiKey, onItemScanned }) {
   const [photoDataUrl, setPhotoDataUrl] = useState(null);
-  const [photoState, setPhotoState] = useState("idle"); // "idle" | "preview"
+  const [photoState, setPhotoState] = useState("idle"); // "idle" | "preview" | "analyzing"
   const [readError, setReadError] = useState(null);
   const fileInputRef = useRef(null);
 
@@ -48,31 +49,26 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
     setReadError(null);
   }
 
-  function handleUsePhoto() {
-    if (demoMode) {
-      // Demo mode: attach the real photo to the mock scan result
-      const item = {
-        ...MOCK_SCAN_RESULT,
-        id: generateId(),
-        photo: photoDataUrl,
-        created_at: new Date().toISOString(),
-      };
+  async function handleUsePhoto() {
+    setPhotoState("analyzing");
+    try {
+      const taggedFields = await tagPhoto(photoDataUrl, geminiKey, demoMode);
+      const item = { ...taggedFields, id: generateId() };
       onItemScanned(item);
-    } else {
-      // Real mode (Phase 3): Gemini API call goes here
-      // For now, create a stub pending item so the UI flow is testable
-      const item = {
+    } catch {
+      // tagPhoto is designed to never throw, but guard here just in case
+      const fallback = {
         ...MOCK_SCAN_RESULT,
         id: generateId(),
         photo: photoDataUrl,
-        name: "Scanned Item",
-        reasoning: "AI analysis not yet connected — add your Gemini API key in Settings.",
+        name: "Unread item",
+        reasoning: "Couldn't read automatically — review by hand.",
         confidence: "low",
         needs_human_review: true,
         status: "needs_review",
         created_at: new Date().toISOString(),
       };
-      onItemScanned(item);
+      onItemScanned(fallback);
     }
     setPhotoDataUrl(null);
     setPhotoState("idle");
@@ -86,6 +82,9 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
     };
     onItemScanned(item);
   }
+
+  const isAnalyzing = photoState === "analyzing";
+  const usingRealAI = !demoMode && geminiKey;
 
   return (
     <div style={{ padding: "20px 16px" }}>
@@ -103,8 +102,8 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
         Scan a donated item to check its label, allergens, and recall status.
       </p>
 
-      {/* --- PHOTO PREVIEW STATE --- */}
-      {photoState === "preview" && photoDataUrl ? (
+      {/* --- PHOTO PREVIEW / ANALYZING STATE --- */}
+      {photoState !== "idle" && photoDataUrl ? (
         <div
           style={{
             background: "#fff",
@@ -122,55 +121,79 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
               objectFit: "contain",
               display: "block",
               background: "#f0ede8",
+              opacity: isAnalyzing ? 0.5 : 1,
+              transition: "opacity 0.2s",
             }}
           />
           <div style={{ padding: "16px" }}>
-            <p
-              style={{
-                fontSize: "0.82rem",
-                color: "var(--slate)",
-                margin: "0 0 14px",
-                lineHeight: 1.5,
-              }}
-            >
-              {demoMode
-                ? "Looks good? Tap Use this photo to add it to inventory (demo mode — mock AI result)."
-                : "Looks good? Tap Use this photo to run AI analysis."}
-            </p>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button
-                onClick={handleRetake}
-                style={{
-                  flex: 1,
-                  background: "transparent",
-                  border: "1.5px solid var(--border)",
-                  borderRadius: 10,
-                  padding: "13px 0",
-                  fontSize: "0.9rem",
-                  fontWeight: 600,
-                  color: "var(--slate)",
-                  cursor: "pointer",
-                }}
-              >
-                Retake
-              </button>
-              <button
-                onClick={handleUsePhoto}
-                style={{
-                  flex: 2,
-                  background: "var(--navy)",
-                  border: "none",
-                  borderRadius: 10,
-                  padding: "13px 0",
-                  fontSize: "0.9rem",
-                  fontWeight: 600,
-                  color: "#fff",
-                  cursor: "pointer",
-                }}
-              >
-                Use this photo
-              </button>
-            </div>
+            {isAnalyzing ? (
+              <div style={{ textAlign: "center", padding: "8px 0" }}>
+                <p
+                  style={{
+                    fontSize: "0.9rem",
+                    color: "var(--navy)",
+                    fontWeight: 600,
+                    margin: "0 0 6px",
+                  }}
+                >
+                  Reading label…
+                </p>
+                <p style={{ fontSize: "0.78rem", color: "var(--slate)", margin: 0 }}>
+                  {usingRealAI ? "Gemini is analyzing the photo." : "Loading mock result."}
+                </p>
+              </div>
+            ) : (
+              <>
+                <p
+                  style={{
+                    fontSize: "0.82rem",
+                    color: "var(--slate)",
+                    margin: "0 0 14px",
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {demoMode
+                    ? "Looks good? Tap Use this photo to add it (demo mode — mock AI result)."
+                    : usingRealAI
+                    ? "Looks good? Tap Use this photo to run Gemini AI analysis."
+                    : "Looks good? Add a Gemini key in Settings for real AI, or this will use mock results."}
+                </p>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button
+                    onClick={handleRetake}
+                    style={{
+                      flex: 1,
+                      background: "transparent",
+                      border: "1.5px solid var(--border)",
+                      borderRadius: 10,
+                      padding: "13px 0",
+                      fontSize: "0.9rem",
+                      fontWeight: 600,
+                      color: "var(--slate)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Retake
+                  </button>
+                  <button
+                    onClick={handleUsePhoto}
+                    style={{
+                      flex: 2,
+                      background: "var(--navy)",
+                      border: "none",
+                      borderRadius: 10,
+                      padding: "13px 0",
+                      fontSize: "0.9rem",
+                      fontWeight: 600,
+                      color: "#fff",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Use this photo
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : (
@@ -217,12 +240,14 @@ export default function IntakeTab({ demoMode, onItemScanned }) {
               margin: "0 0 6px",
             }}
           >
-            {demoMode ? "Demo mode active" : "Scan a label"}
+            {demoMode ? "Demo mode active" : usingRealAI ? "AI scanning ready" : "Scan a label"}
           </p>
           <p style={{ fontSize: "0.8rem", color: "var(--slate)", margin: "0 0 20px" }}>
             {demoMode
               ? "Point at a label or choose a photo — or tap Mock Scan to skip."
-              : "Point the camera at a food label. On desktop, choose an image file."}
+              : usingRealAI
+              ? "Point the camera at a food label. Gemini will read it automatically."
+              : "Point the camera at a label. Add a Gemini key in Settings for real AI."}
           </p>
 
           {readError && (
