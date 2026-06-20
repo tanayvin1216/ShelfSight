@@ -54,3 +54,8 @@ html, body {
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* Bottom safe area on phones with home indicators (iPhone X+) */
+.tab-panel {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
